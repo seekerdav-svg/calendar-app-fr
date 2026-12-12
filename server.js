@@ -28,7 +28,7 @@ const isAdmin = req => {
 // ---------- state ----------
 const stateFile = path.join(DATA, 'state.json');
 const voteFile = path.join(DATA, 'votes.jsonl');
-let state = { photos: [], voters: {}, settings: { title: 'Family Calendar', open: true, k: 13, maxPerTrip: 0, showMine: true } };
+let state = { photos: [], voters: {}, settings: { title: 'Family Favorites', open: true, k: 13, maxPerTrip: 0, showMine: true, calendarLabels: true } };
 if (fs.existsSync(stateFile)) {
   const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   state = { ...state, ...s, settings: { ...state.settings, ...s.settings } };
@@ -193,7 +193,7 @@ async function adminApi(req, res, url) {
     const id = crypto.randomBytes(6).toString('hex');
     fs.writeFileSync(path.join(PHOTOS, id + '.jpg'), buf);
     const h = k => decodeURIComponent(String(req.headers[k] || ''));
-    state.photos.push({ id, orig: clean(h('x-filename'), 120), trip: clean(h('x-trip')), by: clean(h('x-by')), w: +req.headers['x-w'] || 0, h: +req.headers['x-h'] || 0, added: Date.now() });
+    state.photos.push({ id, orig: clean(h('x-filename'), 120), trip: clean(h('x-trip')), by: clean(h('x-by')), w: +req.headers['x-w'] || 0, h: +req.headers['x-h'] || 0, ow: +req.headers['x-ow'] || 0, oh: +req.headers['x-oh'] || 0, added: Date.now() });
     saveState(); touch();
     return json(res, 200, { id });
   }
@@ -219,6 +219,7 @@ async function adminApi(req, res, url) {
     if (typeof b.title === 'string') s.title = clean(b.title, 80) || s.title;
     if (typeof b.open === 'boolean') s.open = b.open;
     if (typeof b.showMine === 'boolean') s.showMine = b.showMine;
+    if (typeof b.calendarLabels === 'boolean') s.calendarLabels = b.calendarLabels;
     if (Number.isFinite(b.k)) s.k = Math.min(60, Math.max(1, Math.round(b.k)));
     if (Number.isFinite(b.maxPerTrip)) s.maxPerTrip = Math.min(13, Math.max(0, Math.round(b.maxPerTrip)));
     saveState(); touch(); return json(res, 200, s);
@@ -231,9 +232,10 @@ async function adminApi(req, res, url) {
   if (req.method === 'GET' && p === '/api/admin/final.csv') {
     const a = adminState(), by = new Map(a.photos.map(x => [x.id, x]));
     const esc = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
-    const rows = [['slot', 'original_filename', 'trip', 'photographer', 'rank']];
-    a.final.forEach((id, i) => { const x = by.get(id); rows.push([i === 0 ? 'cover' : 'month ' + i, x.orig, x.trip, x.by, x.rank]); });
-    res.writeHead(200, { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="calendar-final.csv"' });
+    const rows = [['slot', 'original_filename', 'trip', 'photographer', 'rank', 'original_width_px', 'original_height_px']];
+    const cal = state.settings.calendarLabels && a.final.length === 13;
+    a.final.forEach((id, i) => { const x = by.get(id); rows.push([cal ? (i === 0 ? 'cover' : 'month ' + i) : '#' + (i + 1), x.orig, x.trip, x.by, x.rank, x.ow || '', x.oh || '']); });
+    res.writeHead(200, { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="final-picks.csv"' });
     return res.end(rows.map(r => r.map(esc).join(',')).join('\n'));
   }
   return json(res, 404, { error: 'not found' });

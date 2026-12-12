@@ -1,7 +1,7 @@
 # Family Calendar Picker
 
 Upload 100–150 trip photos, share one link, and let the whole family narrow them down to the
-best 13 (cover + 12 months) by tapping their favorite of two photos, over and over.
+best 13 (e.g. cover + 12 months, or prints for framing) by tapping their favorite of two photos, over and over.
 
 ## How it picks the winners
 
@@ -17,8 +17,12 @@ best 13 (cover + 12 months) by tapping their favorite of two photos, over and ov
   "contested", plus a list of close calls.
 - **Trends.** Each person's favorites, who agrees with the family most, "signature picks" (photos someone
   likes much more than everyone else), the most divisive photos, and average appeal per trip and photographer.
-- **Calendar tools.** 📌 pin or ✖ exclude any photo, cap photos per trip for variety, and download the final list
-  (with original filenames) as a CSV.
+- **Organizer tools.** 📌 pin or ✖ exclude any photo, cap photos per trip for variety, choose how many winners
+  you want (13 by default), and download the final list (with original filenames and pixel sizes) as a CSV.
+- **Print-aware.** Each photo shows the largest size it prints sharply (about 200 pixels per inch, from the
+  original file's dimensions), and low-resolution winners are flagged, which matters if you frame them.
+- **Keeps the surprise.** The family-facing pages never mention a calendar or a number of winners
+  ("Family Favorites" by default, renameable in settings). Only the organizer page knows the plan.
 
 Plan on roughly **50–80 votes per person** (about 5 minutes). Voters can't see photographer or trip labels,
 so there's no bias toward whose photo it is.

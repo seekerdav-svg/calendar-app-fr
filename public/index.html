@@ -50,11 +50,11 @@
 <body>
 
 <section id="join" class="screen">
-  <h1 id="jtitle">Family Calendar</h1>
-  <p>We're choosing the 13 best photos from our trips for everyone's calendar. Your taste counts!</p>
+  <h1 id="jtitle">Family Favorites</h1>
+  <p>We're finding our favorite photos from our recent family trips. Your taste counts!</p>
   <ul class="how" style="list-style: none; margin: 0;">
     <li>📸 You'll see <b>two photos</b> at a time.</li>
-    <li>👆 Tap the one you'd rather see on your wall.</li>
+    <li>👆 Tap the one you like more.</li>
     <li>🔁 Do as many as you like. About 50–100 is great, and quitting any time is fine.</li>
   </ul>
   <input id="name" type="text" placeholder="Your first name" maxlength="30" autocomplete="given-name">
@@ -99,7 +99,7 @@ const preload = u => { const i = new Image(); i.src = u; };
 
 async function start() {
   const info = await fetch('/api/info').then(r => r.json()).catch(() => ({}));
-  $('#jtitle').textContent = info.title || 'Family Calendar';
+  $('#jtitle').textContent = info.title || 'Family Favorites';
   document.title = info.title || 'Pick your favorites';
   $('#vtitle').textContent = info.title || '';
   if (voter) { load(); return; }

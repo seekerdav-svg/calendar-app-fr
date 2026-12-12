@@ -61,7 +61,7 @@
     <section id="t-results">
       <div class="row" id="stats"></div>
       <p id="advice" class="sub" style="margin-top:12px"></p>
-      <h2>Your calendar so far <span class="mute" style="font-size:13px;font-weight:400">(cover + 12 months, best first)</span></h2>
+      <h2>Winners so far <span class="mute" style="font-size:13px;font-weight:400" id="winsub"></span></h2>
       <div class="row" style="margin-bottom:10px">
         <label>Max photos from one trip <input type="number" id="maxtrip" min="0" max="13" style="width:64px"></label>
         <span class="mute">0 = no limit. Helps keep variety across trips.</span>
@@ -110,6 +110,8 @@
       <h2>Settings</h2>
       <div class="card">
         <div class="row"><label>Title <input type="text" id="s-title" style="width:260px"></label><button class="btn g" id="s-save">Save title</button></div>
+        <div class="row" style="margin-top:12px"><label>How many winners <input type="number" id="s-k" min="1" max="60" style="width:64px"></label>
+          <label><input type="checkbox" id="s-cal"> Label 13 winners as calendar cover + months</label></div>
         <div class="row" style="margin-top:12px"><label><input type="checkbox" id="s-open"> Voting is open</label>
           <label><input type="checkbox" id="s-mine"> Let people see their own favorites after 15 picks</label></div>
       </div>
@@ -152,6 +154,14 @@ const MONTHS = ['Cover', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
 const zoom = url => { $('#lb img').src = url; $('#lb').classList.add('on'); };
 $('#lb').onclick = () => $('#lb').classList.remove('on');
 
+// Print guidance from the ORIGINAL pixel size: ~200 pixels per inch gives a sharp print.
+function printBadge(p) {
+  if (!p.ow || !p.oh) return null;
+  const long = Math.max(p.ow, p.oh), short = Math.min(p.ow, p.oh), PPI = 200;
+  const a = Math.floor(long / PPI), b = Math.floor(short / PPI);
+  const small = long < 2000;
+  return h('div', {}, h('span', { class: 'tag ' + (small ? 'no' : 'ok') }, small ? 'low-res: up to ' + a + '×' + b + ' in' : 'prints up to ' + a + '×' + b + ' in'), ' ', h('span', { class: 'mute', style: 'font-size:12px' }, p.ow + '×' + p.oh + ' px · ' + (p.ow >= p.oh ? 'landscape' : 'portrait')));
+}
 function photoCard(p, slot, opts = {}) {
   const act = (label, fn, cls = '') => h('button', { class: 'btn g sm ' + cls, onclick: fn }, label);
   const patch = (body) => post('/api/admin/photos/' + p.id, body, 'PATCH').then(refresh);
@@ -160,6 +170,7 @@ function photoCard(p, slot, opts = {}) {
     h('div', { class: 'meta' },
       h('div', {}, '#' + p.rank + ' · ', h('span', { class: 'tag ' + (p.pIn >= .9 ? 'ok' : p.pIn > .1 ? 'warn' : 'no') }, p.pIn >= .9 ? 'locked in' : p.pIn > .1 ? 'contested' : 'out'), ' ', p.n + ' duels'),
       h('div', {}, [p.trip, p.by].filter(Boolean).join(' · ') || 'no trip/photographer'),
+      printBadge(p),
       h('div', { style: 'word-break:break-all;font-size:12px' }, p.orig || '')),
     h('div', { class: 'acts' },
       act(p.pinned ? '📌 Pinned' : '📌 Pin', () => patch({ pinned: !p.pinned })),
@@ -167,7 +178,7 @@ function photoCard(p, slot, opts = {}) {
 }
 
 function render() {
-  $('#title').textContent = (S.settings.title || 'Family Calendar') + ' · Organizer';
+  $('#title').textContent = (S.settings.title || 'Family Favorites') + ' · Organizer';
   $('#link').textContent = location.origin + '/';
   const names = { results: 'Results', people: 'People & trends', photos: 'Photos (' + S.photos.length + ')', setup: 'Upload & settings' };
   const tabs = $('#tabs'); tabs.replaceChildren(...Object.entries(names).map(([k, v]) => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; render(); } }, v)));
@@ -191,7 +202,11 @@ function render() {
   else advice = '🎉 The top ' + K + ' look settled. Review the picks below, then download the list.';
   $('#advice').textContent = advice;
   $('#maxtrip').value = S.settings.maxPerTrip;
-  $('#final').replaceChildren(...S.final.map((id, i) => photoCard(by.get(id), MONTHS[i] || '#' + (i + 1))));
+  const cal = S.settings.calendarLabels && S.final.length === 13;
+  $('#winsub').textContent = cal ? '(cover + 12 months, best first)' : '(best first)';
+  $('#final').replaceChildren(...S.final.map((id, i) => photoCard(by.get(id), cal ? MONTHS[i] : '#' + (i + 1))));
+  const lowres = S.final.filter(id => { const p = by.get(id); return p.ow && Math.max(p.ow, p.oh) < 2000; }).length;
+  if (lowres) $('#advice').textContent += ' ⚠ ' + lowres + ' winner' + (lowres > 1 ? 's are' : ' is') + ' low-resolution and may look soft in a large frame.';
   if (!S.final.length) $('#final').append(h('p', { class: 'mute' }, 'Nothing yet.'));
   const fin = new Set(S.final);
   const bubble = S.photos.filter(p => !p.excluded && !fin.has(p.id) && p.pIn > .1).sort((a, b) => a.rank - b.rank).slice(0, 12);
@@ -231,16 +246,19 @@ function render() {
   }));
 
   // settings
+  $('#s-k').value = S.settings.k; $('#s-cal').checked = !!S.settings.calendarLabels;
   $('#s-title').value = S.settings.title; $('#s-open').checked = S.settings.open; $('#s-mine').checked = S.settings.showMine;
 }
 $('#copylink').onclick = () => navigator.clipboard?.writeText(location.origin + '/').then(() => { $('#copylink').textContent = 'Copied!'; setTimeout(() => $('#copylink').textContent = 'Copy', 1500); });
 $('#maxtrip').onchange = e => post('/api/admin/settings', { maxPerTrip: +e.target.value }).then(refresh);
 $('#s-save').onclick = () => post('/api/admin/settings', { title: $('#s-title').value }).then(refresh);
+$('#s-k').onchange = e => post('/api/admin/settings', { k: +e.target.value }).then(refresh);
+$('#s-cal').onchange = e => post('/api/admin/settings', { calendarLabels: e.target.checked }).then(refresh);
 $('#s-open').onchange = e => post('/api/admin/settings', { open: e.target.checked }).then(refresh);
 $('#s-mine').onchange = e => post('/api/admin/settings', { showMine: e.target.checked }).then(refresh);
 $('#csv').onclick = async () => {
   const b = await (await api('/api/admin/final.csv')).blob();
-  const a = h('a', { href: URL.createObjectURL(b), download: 'calendar-final.csv' }); document.body.append(a); a.click(); a.remove();
+  const a = h('a', { href: URL.createObjectURL(b), download: 'final-picks.csv' }); document.body.append(a); a.click(); a.remove();
 };
 
 // ---- upload (resize in the browser; server stores JPEGs only) ----
@@ -250,12 +268,13 @@ async function toJpeg(file) {
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
   const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+  const ow = w0, oh = h0;
   const s = Math.min(1, MAXSIDE / Math.max(w0, h0)), w = Math.round(w0 * s), hh = Math.round(h0 * s);
   const c = document.createElement('canvas'); c.width = w; c.height = hh;
   c.getContext('2d').drawImage(bmp, 0, 0, w, hh);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
   if (bmp.close) bmp.close();
-  return { blob, w, h: hh };
+  return { blob, w, h: hh, ow, oh };
 }
 async function upload(files) {
   files = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
@@ -268,8 +287,8 @@ async function upload(files) {
     while (q.length) {
       const f = q.shift();
       try {
-        const { blob, w, h: hh } = await toJpeg(f);
-        const r = await api('/api/admin/photos', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-filename': encodeURIComponent(f.name), 'x-trip': encodeURIComponent(trip), 'x-by': encodeURIComponent(by), 'x-w': w, 'x-h': hh } });
+        const { blob, w, h: hh, ow, oh } = await toJpeg(f);
+        const r = await api('/api/admin/photos', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-filename': encodeURIComponent(f.name), 'x-trip': encodeURIComponent(trip), 'x-by': encodeURIComponent(by), 'x-w': w, 'x-h': hh, 'x-ow': ow, 'x-oh': oh } });
         if (!r.ok) throw new Error((await r.json()).error);
       } catch (e) { fail.push(f.name); }
       done++; $('#upbar').style.width = done / files.length * 100 + '%';
