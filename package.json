@@ -1,0 +1,9 @@
+{
+  "name": "family-calendar-picker",
+  "version": "1.0.0",
+  "description": "Collectively pick the best 13 photos for a family calendar via head-to-head votes.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "sim": "node test/sim.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

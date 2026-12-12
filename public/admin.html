@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organizer · Family Calendar Picker</title>
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --ink:#f3f1ec; --mute:#9aa0ab; --accent:#ffb454; --ok:#6fd08c; --bad:#ff8a8a; --line:#2a2f3a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 8px 0 4px; } h2 { font-size: 18px; margin: 22px 0 8px; } h3 { font-size: 15px; margin: 16px 0 6px; color: var(--mute); font-weight: 600; }
+  .sub { color: var(--mute); margin: 0 0 12px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: 12px 0 16px; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; }
+  nav button { padding: 8px 14px; border-radius: 999px; border: 0; background: transparent; color: var(--mute); cursor: pointer; font: inherit; }
+  nav button.on { background: var(--card); color: var(--ink); }
+  button, input, select { font: inherit; }
+  .btn { padding: 8px 14px; border-radius: 10px; border: 0; background: var(--accent); color: #231600; font-weight: 600; cursor: pointer; }
+  .btn.g { background: #2a2f3a; color: var(--ink); font-weight: 500; } .btn.sm { padding: 4px 9px; font-size: 13px; border-radius: 8px; }
+  .btn.red { background: #5a2530; color: #ffd6d6; }
+  input[type=text], input[type=number], input[type=password] { background: #12151b; color: var(--ink); border: 1px solid #333945; border-radius: 8px; padding: 7px 10px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .stat { background: var(--card); border-radius: 12px; padding: 10px 16px; min-width: 120px; } .stat b { font-size: 24px; display: block; } .stat span { color: var(--mute); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; align-items: start; }
+  .ph { background: var(--card); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .ph .im { position: relative; aspect-ratio: 4/3; background: #000; }
+  .ph .im img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-in; }
+  .ph .slot { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.7); border-radius: 6px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
+  .ph .meta { padding: 8px 10px; font-size: 13px; color: var(--mute); display: flex; flex-direction: column; gap: 3px; }
+  .ph .acts { display: flex; gap: 5px; padding: 0 10px 10px; flex-wrap: wrap; }
+  .ph.pinned { outline: 2px solid var(--accent); } .ph.ex { opacity: .45; }
+  .tag { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px; background: #2a2f3a; color: var(--ink); }
+  .tag.ok { background: #1f4a2f; } .tag.warn { background: #5a4a1f; } .tag.no { background: #4a2630; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; } th { color: var(--mute); font-weight: 500; font-size: 13px; }
+  .thumbs { display: flex; gap: 4px; } .thumbs img { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+  .drop { border: 2px dashed #3a4150; border-radius: 14px; padding: 28px; text-align: center; color: var(--mute); }
+  .drop.over { border-color: var(--accent); color: var(--ink); }
+  .bar { height: 8px; background: #232833; border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+  .mute { color: var(--mute); } .hide { display: none !important; }
+  #lb { position: fixed; inset: 0; background: rgba(0,0,0,.94); display: none; align-items: center; justify-content: center; z-index: 20; cursor: zoom-out; } #lb.on { display: flex; } #lb img { max-width: 100%; max-height: 100%; }
+  .copy { font-family: ui-monospace, monospace; background: #12151b; padding: 6px 10px; border-radius: 8px; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="login" class="card hide" style="max-width:420px;margin:60px auto">
+    <h1>Organizer login</h1>
+    <p class="sub">Enter the admin key printed when the server started (or stored in <code>data/admin_key.txt</code>).</p>
+    <div class="row"><input type="password" id="key" placeholder="Admin key" style="flex:1"><button class="btn" id="enter">Open</button></div>
+    <p id="lerr" style="color:var(--bad)"></p>
+  </div>
+
+  <div id="app" class="hide">
+    <h1 id="title">Organizer</h1>
+    <p class="sub">Only you see this page. Family members use the voting link below.</p>
+    <div class="row"><span class="mute">Voting link:</span> <span class="copy" id="link"></span> <button class="btn g sm" id="copylink">Copy</button></div>
+
+    <nav id="tabs"></nav>
+
+    <section id="t-results">
+      <div class="row" id="stats"></div>
+      <p id="advice" class="sub" style="margin-top:12px"></p>
+      <h2>Your calendar so far <span class="mute" style="font-size:13px;font-weight:400">(cover + 12 months, best first)</span></h2>
+      <div class="row" style="margin-bottom:10px">
+        <label>Max photos from one trip <input type="number" id="maxtrip" min="0" max="13" style="width:64px"></label>
+        <span class="mute">0 = no limit. Helps keep variety across trips.</span>
+        <span style="flex:1"></span>
+        <button class="btn g" id="csv">⬇ Download list (CSV)</button>
+      </div>
+      <div class="grid" id="final"></div>
+      <h2>On the bubble <span class="mute" style="font-size:13px;font-weight:400">(close calls: more votes will sort these out, or you decide with 📌 / ✖)</span></h2>
+      <div class="grid" id="bubble"></div>
+    </section>
+
+    <section id="t-people" class="hide">
+      <h2>Everyone's taste</h2>
+      <p class="sub">"Agrees with family" is how often a person's picks match the overall ranking. Heavy voters are down-weighted so nobody's voice counts more just by clicking more.</p>
+      <div class="card"><table id="ptable"></table></div>
+      <h2>Trends</h2>
+      <div class="row" style="align-items:flex-start;gap:16px">
+        <div class="card" style="flex:1;min-width:280px"><h3 style="margin-top:0">By trip</h3><table id="trips"></table></div>
+        <div class="card" style="flex:1;min-width:280px"><h3 style="margin-top:0">By photographer</h3><table id="bys"></table></div>
+      </div>
+      <h2>Most divisive photos</h2>
+      <p class="sub">Loved by some, passed over by others.</p>
+      <div class="card"><table id="div"></table></div>
+    </section>
+
+    <section id="t-photos" class="hide">
+      <h2>All photos <span class="mute" id="pcount" style="font-size:13px;font-weight:400"></span></h2>
+      <p class="sub">Labelling photos with a trip and photographer unlocks the trends. Edit the fields below any time.</p>
+      <div class="grid" id="all"></div>
+    </section>
+
+    <section id="t-setup" class="hide">
+      <h2>Add photos</h2>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <label>Trip <input type="text" id="up-trip" placeholder="e.g. Hawaii 2026"></label>
+          <label>Photographer <input type="text" id="up-by" placeholder="e.g. Dad"></label>
+        </div>
+        <label class="drop" id="drop" style="display:block;cursor:pointer">
+          <b>Drop photos here</b> or click to choose (hundreds at once is fine)<br>
+          <span style="font-size:13px">Photos are resized for fast phone viewing. Keep your originals for printing! Each photo remembers its original filename.</span>
+          <input type="file" id="files" accept="image/*" multiple class="hide">
+        </label>
+        <div id="upstat" class="hide" style="margin-top:12px"><div class="bar"><i id="upbar"></i></div><p class="mute" id="uptxt"></p></div>
+      </div>
+      <h2>Settings</h2>
+      <div class="card">
+        <div class="row"><label>Title <input type="text" id="s-title" style="width:260px"></label><button class="btn g" id="s-save">Save title</button></div>
+        <div class="row" style="margin-top:12px"><label><input type="checkbox" id="s-open"> Voting is open</label>
+          <label><input type="checkbox" id="s-mine"> Let people see their own favorites after 15 picks</label></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="lb"><img alt=""></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+let KEY = ''; try { KEY = localStorage.getItem('fcp_admin') || ''; } catch {}
+let S = null, tab = 'results';
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'x-admin-key': KEY, ...(opts.headers || {}) } });
+  if (r.status === 401) { showLogin('That key didn\'t work.'); throw new Error('auth'); }
+  return r;
+}
+const post = (path, body, method = 'POST') => api(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+function showLogin(err) { $('#app').classList.add('hide'); $('#login').classList.remove('hide'); $('#lerr').textContent = err || ''; }
+$('#enter').onclick = () => { KEY = $('#key').value.trim(); try { localStorage.setItem('fcp_admin', KEY); } catch {} refresh(); };
+$('#key').addEventListener('keydown', e => { if (e.key === 'Enter') $('#enter').click(); });
+
+async function refresh() {
+  try { S = await (await api('/api/admin/state')).json(); } catch { return; }
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  render();
+}
+const pct = x => Math.round(x * 100) + '%';
+const MONTHS = ['Cover', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const zoom = url => { $('#lb img').src = url; $('#lb').classList.add('on'); };
+$('#lb').onclick = () => $('#lb').classList.remove('on');
+
+function photoCard(p, slot, opts = {}) {
+  const act = (label, fn, cls = '') => h('button', { class: 'btn g sm ' + cls, onclick: fn }, label);
+  const patch = (body) => post('/api/admin/photos/' + p.id, body, 'PATCH').then(refresh);
+  return h('div', { class: 'ph' + (p.pinned ? ' pinned' : '') + (p.excluded ? ' ex' : '') },
+    h('div', { class: 'im' }, h('img', { src: p.url, loading: 'lazy', alt: '', onclick: () => zoom(p.url) }), slot ? h('span', { class: 'slot' }, slot) : null),
+    h('div', { class: 'meta' },
+      h('div', {}, '#' + p.rank + ' · ', h('span', { class: 'tag ' + (p.pIn >= .9 ? 'ok' : p.pIn > .1 ? 'warn' : 'no') }, p.pIn >= .9 ? 'locked in' : p.pIn > .1 ? 'contested' : 'out'), ' ', p.n + ' duels'),
+      h('div', {}, [p.trip, p.by].filter(Boolean).join(' · ') || 'no trip/photographer'),
+      h('div', { style: 'word-break:break-all;font-size:12px' }, p.orig || '')),
+    h('div', { class: 'acts' },
+      act(p.pinned ? '📌 Pinned' : '📌 Pin', () => patch({ pinned: !p.pinned })),
+      act(p.excluded ? 'Restore' : '✖ Exclude', () => patch({ excluded: !p.excluded }))));
+}
+
+function render() {
+  $('#title').textContent = (S.settings.title || 'Family Calendar') + ' · Organizer';
+  $('#link').textContent = location.origin + '/';
+  const names = { results: 'Results', people: 'People & trends', photos: 'Photos (' + S.photos.length + ')', setup: 'Upload & settings' };
+  const tabs = $('#tabs'); tabs.replaceChildren(...Object.entries(names).map(([k, v]) => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; render(); } }, v)));
+  for (const k of Object.keys(names)) $('#t-' + k).classList.toggle('hide', k !== tab);
+  const by = new Map(S.photos.map(p => [p.id, p]));
+  const K = S.settings.k;
+
+  // results
+  const voters = S.people.filter(p => p.votes > 0).length;
+  $('#stats').replaceChildren(
+    h('div', { class: 'stat' }, h('b', {}, S.photos.length), h('span', {}, 'photos')),
+    h('div', { class: 'stat' }, h('b', {}, S.totalVotes), h('span', {}, 'votes cast')),
+    h('div', { class: 'stat' }, h('b', {}, voters + ' / ' + S.people.length), h('span', {}, 'people voting')),
+    h('div', { class: 'stat' }, h('b', {}, S.status.locked + ' / ' + K), h('span', {}, 'spots locked in')),
+    h('div', { class: 'stat' }, h('b', {}, S.status.contested), h('span', {}, 'photos still contested')));
+  let advice;
+  if (!S.photos.length) advice = 'Start in "Upload & settings": add your photos, then share the voting link.';
+  else if (S.totalVotes < S.photos.length) advice = 'Just getting started. Early rankings are mostly noise until the family has voted a while.';
+  else if (S.status.contested > 18) advice = 'Still sorting things out. A few more rounds from everyone will firm up the top ' + K + '. Aim for ~50–80 votes per person.';
+  else if (S.status.locked < K - 2) advice = 'Getting close! ' + (K - S.status.locked) + ' spots still unsettled; the "on the bubble" photos below are what more votes will resolve. You can also pick them yourself with 📌.';
+  else advice = '🎉 The top ' + K + ' look settled. Review the picks below, then download the list.';
+  $('#advice').textContent = advice;
+  $('#maxtrip').value = S.settings.maxPerTrip;
+  $('#final').replaceChildren(...S.final.map((id, i) => photoCard(by.get(id), MONTHS[i] || '#' + (i + 1))));
+  if (!S.final.length) $('#final').append(h('p', { class: 'mute' }, 'Nothing yet.'));
+  const fin = new Set(S.final);
+  const bubble = S.photos.filter(p => !p.excluded && !fin.has(p.id) && p.pIn > .1).sort((a, b) => a.rank - b.rank).slice(0, 12);
+  $('#bubble').replaceChildren(...bubble.map(p => photoCard(p)));
+  if (!bubble.length) $('#bubble').append(h('p', { class: 'mute' }, 'No close calls right now.'));
+
+  // people
+  const T = $('#ptable');
+  T.replaceChildren(h('tr', {}, ['Name', 'Votes', 'Weight', 'Agrees with family', 'Favorites', 'Signature picks (loves more than the family)', ''].map(x => h('th', {}, x))),
+    ...S.people.map(p => h('tr', {},
+      h('td', {}, p.name), h('td', {}, p.votes), h('td', {}, p.weight.toFixed(2)),
+      h('td', {}, p.agreement == null ? '-' : pct(p.agreement)),
+      h('td', {}, h('div', { class: 'thumbs' }, p.favorites.slice(0, 3).map(id => h('img', { src: by.get(id)?.url, onclick: () => zoom(by.get(id)?.url), alt: '' })))),
+      h('td', {}, p.signature.length ? h('div', { class: 'thumbs' }, p.signature.map(id => h('img', { src: by.get(id)?.url, onclick: () => zoom(by.get(id)?.url), alt: '' }))) : h('span', { class: 'mute' }, 'not enough data')),
+      h('td', {}, h('button', { class: 'btn red sm', onclick: async () => { if (confirm('Remove ' + p.name + ' and all their votes?')) { await api('/api/admin/voters/' + p.id, { method: 'DELETE' }); refresh(); } } }, 'Remove')))));
+  if (!S.people.length) T.append(h('tr', {}, h('td', { colspan: 7, class: 'mute' }, 'Nobody has joined yet.')));
+  const grp = (el, rows, label) => {
+    const real = rows.filter(r => r.label !== '(none)');
+    el.replaceChildren(h('tr', {}, [label, 'Photos', 'Avg. appeal', 'In top ' + K, 'In top 30'].map(x => h('th', {}, x))),
+      ...(real.length ? rows : []).map(r => h('tr', {}, h('td', {}, r.label), h('td', {}, r.photos), h('td', {}, (r.avg >= 0 ? '+' : '') + r.avg.toFixed(2)), h('td', {}, r.top), h('td', {}, r.top30))));
+    if (!real.length) el.append(h('tr', {}, h('td', { colspan: 5, class: 'mute' }, 'Add ' + label.toLowerCase() + ' labels to your photos to see trends.')));
+  };
+  grp($('#trips'), S.trips, 'Trip'); grp($('#bys'), S.photographers, 'Photographer');
+  const D = $('#div');
+  D.replaceChildren(...S.divisive.slice(0, 6).map(d => h('tr', {}, h('td', { style: 'width:90px' }, h('div', { class: 'thumbs' }, h('img', { src: by.get(d.id)?.url, onclick: () => zoom(by.get(d.id)?.url), alt: '' }))),
+    h('td', {}, d.fans.length ? '❤️ ' + d.fans.join(', ') : ''), h('td', {}, d.critics.length ? '😐 ' + d.critics.join(', ') : ''))));
+  if (!S.divisive.length) D.append(h('tr', {}, h('td', { class: 'mute' }, 'Needs at least 3 people with a few votes each.')));
+
+  // photos
+  $('#pcount').textContent = '· sorted by current rank';
+  const edit = (p, key, ph) => h('input', { type: 'text', value: p[key] || '', placeholder: ph, style: 'width:100%;font-size:12px;padding:3px 6px', onchange: e => post('/api/admin/photos/' + p.id, { [key]: e.target.value }, 'PATCH') });
+  $('#all').replaceChildren(...[...S.photos].sort((a, b) => a.rank - b.rank).map(p => {
+    const c = photoCard(p);
+    c.insertBefore(h('div', { class: 'meta' }, edit(p, 'trip', 'trip'), edit(p, 'by', 'photographer')), c.querySelector('.acts'));
+    c.querySelector('.acts').append(h('button', { class: 'btn red sm', onclick: async () => { if (confirm('Delete this photo permanently?')) { await api('/api/admin/photos/' + p.id, { method: 'DELETE' }); refresh(); } } }, 'Delete'));
+    return c;
+  }));
+
+  // settings
+  $('#s-title').value = S.settings.title; $('#s-open').checked = S.settings.open; $('#s-mine').checked = S.settings.showMine;
+}
+$('#copylink').onclick = () => navigator.clipboard?.writeText(location.origin + '/').then(() => { $('#copylink').textContent = 'Copied!'; setTimeout(() => $('#copylink').textContent = 'Copy', 1500); });
+$('#maxtrip').onchange = e => post('/api/admin/settings', { maxPerTrip: +e.target.value }).then(refresh);
+$('#s-save').onclick = () => post('/api/admin/settings', { title: $('#s-title').value }).then(refresh);
+$('#s-open').onchange = e => post('/api/admin/settings', { open: e.target.checked }).then(refresh);
+$('#s-mine').onchange = e => post('/api/admin/settings', { showMine: e.target.checked }).then(refresh);
+$('#csv').onclick = async () => {
+  const b = await (await api('/api/admin/final.csv')).blob();
+  const a = h('a', { href: URL.createObjectURL(b), download: 'calendar-final.csv' }); document.body.append(a); a.click(); a.remove();
+};
+
+// ---- upload (resize in the browser; server stores JPEGs only) ----
+const MAXSIDE = 1800;
+async function toJpeg(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
+  const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+  const s = Math.min(1, MAXSIDE / Math.max(w0, h0)), w = Math.round(w0 * s), hh = Math.round(h0 * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = hh;
+  c.getContext('2d').drawImage(bmp, 0, 0, w, hh);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+  if (bmp.close) bmp.close();
+  return { blob, w, h: hh };
+}
+async function upload(files) {
+  files = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+  if (!files.length) return;
+  $('#upstat').classList.remove('hide');
+  let done = 0, fail = [];
+  const trip = $('#up-trip').value, by = $('#up-by').value;
+  const q = [...files];
+  const worker = async () => {
+    while (q.length) {
+      const f = q.shift();
+      try {
+        const { blob, w, h: hh } = await toJpeg(f);
+        const r = await api('/api/admin/photos', { method: 'POST', body: blob, headers: { 'content-type': 'image/jpeg', 'x-filename': encodeURIComponent(f.name), 'x-trip': encodeURIComponent(trip), 'x-by': encodeURIComponent(by), 'x-w': w, 'x-h': hh } });
+        if (!r.ok) throw new Error((await r.json()).error);
+      } catch (e) { fail.push(f.name); }
+      done++; $('#upbar').style.width = done / files.length * 100 + '%';
+      $('#uptxt').textContent = done + ' of ' + files.length + ' uploaded' + (fail.length ? ' · ' + fail.length + ' failed' : '');
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  $('#uptxt').textContent = (files.length - fail.length) + ' uploaded' + (fail.length ? '. Could not read: ' + fail.join(', ') + ' (try exporting them as JPEG)' : '. ✅');
+  refresh();
+}
+$('#files').onchange = e => upload(e.target.files);
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => upload(e.dataTransfer.files));
+
+if (KEY) refresh(); else showLogin();
+setInterval(() => { if (S && !document.hidden && !document.activeElement?.matches('input')) refresh(); }, 15000);
+</script>
+</body>
+</html>
