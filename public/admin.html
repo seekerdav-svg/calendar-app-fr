@@ -34,7 +34,7 @@
   .tag.ok { background: #1f4a2f; } .tag.warn { background: #5a4a1f; } .tag.no { background: #4a2630; }
   table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; } th { color: var(--mute); font-weight: 500; font-size: 13px; }
   .thumbs { display: flex; gap: 4px; } .thumbs img { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
-  .drop { border: 2px dashed #3a4150; border-radius: 14px; padding: 28px; text-align: center; color: var(--mute); }
+  .drop { position: relative; border: 2px dashed #3a4150; border-radius: 14px; padding: 28px; text-align: center; color: var(--mute); }
   .drop.over { border-color: var(--accent); color: var(--ink); }
   .bar { height: 8px; background: #232833; border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
   .mute { color: var(--mute); } .hide { display: none !important; }
@@ -100,11 +100,12 @@
           <label>Trip <input type="text" id="up-trip" placeholder="e.g. Hawaii 2026"></label>
           <label>Photographer <input type="text" id="up-by" placeholder="e.g. Dad"></label>
         </div>
-        <label class="drop" id="drop" style="display:block;cursor:pointer">
-          <b>Drop photos here</b> or click to choose (hundreds at once is fine)<br>
-          <span style="font-size:13px">Photos are resized for fast phone viewing. Keep your originals for printing! Each photo remembers its original filename.</span>
-          <input type="file" id="files" accept="image/*" multiple class="hide">
-        </label>
+        <div class="drop" id="drop">
+          <button type="button" class="btn" id="pick" style="font-size:18px;padding:14px 24px">📷 Choose photos</button>
+          <p style="margin:10px 0 0">or drop photos here (computer). Hundreds at once is fine.</p>
+          <p style="margin:6px 0 0;font-size:13px">Photos are resized for fast viewing. Keep your originals for printing! Each photo remembers its original filename.</p>
+          <input type="file" id="files" accept="image/*,.heic,.heif" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1">
+        </div>
         <div id="upstat" class="hide" style="margin-top:12px"><div class="bar"><i id="upbar"></i></div><p class="mute" id="uptxt"></p></div>
       </div>
       <h2>Settings</h2>
@@ -299,7 +300,8 @@ async function upload(files) {
   $('#uptxt').textContent = (files.length - fail.length) + ' uploaded' + (fail.length ? '. Could not read: ' + fail.join(', ') + ' (try exporting them as JPEG)' : '. ✅');
   refresh();
 }
-$('#files').onchange = e => upload(e.target.files);
+$('#pick').onclick = () => { $('#files').value = ''; $('#files').click(); };
+$('#files').onchange = e => { if (e.target.files.length) { $('#upstat').classList.remove('hide'); $('#uptxt').textContent = 'Preparing ' + e.target.files.length + ' photo(s)…'; upload(e.target.files); } };
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
