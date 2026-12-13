@@ -51,6 +51,10 @@ function loadVotes() {
   }
 }
 loadVotes();
+const sha = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
+{ let changed = false;
+  for (const p of state.photos) if (!p.sha) { try { p.sha = sha(fs.readFileSync(path.join(PHOTOS, p.id + '.jpg'))); changed = true; } catch {} }
+  if (changed) saveState(); }
 const appendVote = x => fs.appendFileSync(voteFile, JSON.stringify(x) + '\n');
 const rewriteVotes = () => { fs.writeFileSync(voteFile, votes.map(v => JSON.stringify(v)).join('\n') + (votes.length ? '\n' : '')); };
 
@@ -174,7 +178,8 @@ function adminState() {
     settings: state.settings,
     photos: state.photos.map(p => {
       const r = m.byId.get(p.id);
-      return { ...p, url: photoUrl(p), score: r.score, se: r.se, rank: r.rank, n: r.n, pIn: r.pIn };
+      const first = state.photos.find(q => q.sha && q.sha === p.sha);
+      return { ...p, dupOf: first && first.id !== p.id ? first.id : null, url: photoUrl(p), score: r.score, se: r.se, rank: r.rank, n: r.n, pIn: r.pIn };
     }),
     final: finalSel.chosen.map(r => r.id), skipped: finalSel.skipped,
     status: R.status(m), totalVotes: vs.length,
@@ -190,10 +195,13 @@ async function adminApi(req, res, url) {
   if (req.method === 'POST' && p === '/api/admin/photos') {
     const buf = await readBody(req, 12e6);
     if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return json(res, 400, { error: 'expected a JPEG' });
+    const h = k => decodeURIComponent(String(req.headers[k] || ''));
+    const hash = sha(buf), fp = [clean(h('x-filename'), 120), +req.headers['x-ow'] || 0, +req.headers['x-oh'] || 0, +req.headers['x-mod'] || 0].join('|');
+    const same = state.photos.find(p => p.sha === hash || (+req.headers['x-mod'] && p.fp === fp));
+    if (same) return json(res, 200, { dup: true, of: same.id });
     const id = crypto.randomBytes(6).toString('hex');
     fs.writeFileSync(path.join(PHOTOS, id + '.jpg'), buf);
-    const h = k => decodeURIComponent(String(req.headers[k] || ''));
-    state.photos.push({ id, orig: clean(h('x-filename'), 120), trip: clean(h('x-trip')), by: clean(h('x-by')), w: +req.headers['x-w'] || 0, h: +req.headers['x-h'] || 0, ow: +req.headers['x-ow'] || 0, oh: +req.headers['x-oh'] || 0, added: Date.now() });
+    state.photos.push({ id, sha: hash, fp, orig: clean(h('x-filename'), 120), trip: clean(h('x-trip')), by: clean(h('x-by')), w: +req.headers['x-w'] || 0, h: +req.headers['x-h'] || 0, ow: +req.headers['x-ow'] || 0, oh: +req.headers['x-oh'] || 0, added: Date.now() });
     saveState(); touch();
     return json(res, 200, { id });
   }
@@ -213,6 +221,13 @@ async function adminApi(req, res, url) {
       try { fs.unlinkSync(path.join(PHOTOS, ph.id + '.jpg')); } catch {}
       saveState(); touch(); return json(res, 200, { ok: true });
     }
+  }
+  if (req.method === 'POST' && p === '/api/admin/dedupe') {
+    const seenSha = new Set(), drop = [];
+    for (const ph of state.photos) { if (ph.sha && seenSha.has(ph.sha)) drop.push(ph); else if (ph.sha) seenSha.add(ph.sha); }
+    for (const ph of drop) try { fs.unlinkSync(path.join(PHOTOS, ph.id + '.jpg')); } catch {}
+    state.photos = state.photos.filter(x => !drop.includes(x));
+    saveState(); touch(); return json(res, 200, { removed: drop.length });
   }
   if (req.method === 'POST' && p === '/api/admin/settings') {
     const b = await readJson(req), s = state.settings;
